@@ -72,6 +72,35 @@ code before acting.
   the `config.py` property has an unreachable `else: raise` (the field validator
   already guarantees `prod`/`test`). *Fix:* simplify to a dict lookup.
 
+- **[TD-19] `cancel_or_reverse` on a FILLED order CLOSES the position** (`P2` today,
+  `P0` the day it gets a caller) — `routes/hyperliquid_execution_client.py:215`.
+  The name reads like a cancel; on `OrderStatus.FILLED` it calls `close_position`,
+  which sends a real reduce-only market order. **It currently has zero callers** —
+  it is a loaded gun, not a live bug. Surfaced 2026-08-12 by the maker-entry
+  execution review; that study CLOSED on 2026-08-27
+  (`cointegration-quantdesk/docs/MAKER-ENTRY-FINDINGS.md`), so the note would
+  otherwise die with the archived spec. *Fix:* split into `cancel()` and
+  `reverse()` and let the caller choose, or delete it until something needs it.
+
+- **[TD-20] `OrderRequest.post_only` is a dead field** (`P2`) —
+  declared on `OrderRequest` (`routes/hyperliquid_service.py:44`) and on
+  `OrderResult` (`:68`), set exactly once (`routes/webhooks.py:287`, hard-coded
+  `False`), and **never read by the execution client nor passed to the exchange**.
+  Setting it `True` would silently still send a taker IOC. *Fix:* either wire it
+  (ALO order type) or drop both fields. Same origin as TD-19; the maker-entry
+  CLOSE makes "wire it" the less likely branch, which is exactly why the field
+  should not sit there looking usable.
+
+- **[TD-21] `_normalize_price` takes `is_buy` and ignores it** (`P2`, trivial) —
+  `routes/hyperliquid_execution_client.py:346`. The signature promises
+  direction-aware rounding; the body rounds to nearest on the HL price grid and
+  never references `is_buy` (both call sites, `:112` and `:157`, pass it). The
+  in-code comment explains why it is safe — the aggressive premium is applied
+  upstream, so nearest-rounding still crosses for an IOC — but a reader trusting
+  the signature would assume buys round up and sells round down, and they do not.
+  *Fix:* drop the parameter, or honour it. Do not "fix" it by rounding
+  directionally without re-checking the premium logic.
+
 ### Tests / toolchain
 
 - **[TD-14] Suite is env-sensitive and pytest runs only on python3.11** (`P2`) —
