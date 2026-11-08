@@ -148,3 +148,28 @@ def test_limit_order_logs_submitted_pricing(monkeypatch, caplog):
         "Submitting LIMIT" in m and "norm_price=" in m and ("0x" + "c" * 32) in m
         for m in msgs
     ), msgs
+
+
+def test_market_order_reports_the_mid_its_cap_was_priced_off(monkeypatch):
+    """The desk's fill log measures execution cost against the mid the IOC was priced off
+    (desk TECH-DEBT #215): market_order must hand it back beside the venue's answer, with the
+    instant it was read, without touching the venue's own fields."""
+    client = _client(monkeypatch, sz_decimals=2)
+    client.data.get_mid = MagicMock(return_value=100.0)
+    venue = {"status": "ok", "response": {"type": "order", "data": {"statuses": [{"filled": {"totalSz": "1", "avgPx": "100.2"}}]}}}
+    client.exchange.order = MagicMock(return_value=venue)
+    before = int(__import__("time").time() * 1000)
+    res = client.market_order("ETH", PositionSide.LONG, 1.0, premium_bps=50)
+    after = int(__import__("time").time() * 1000)
+    assert res["midPx"] == 100.0
+    assert before <= res["midAt"] <= after
+    assert res["response"]["data"]["statuses"][0]["filled"]["avgPx"] == "100.2"
+
+
+def test_close_position_reports_the_mid_too(monkeypatch):
+    client = _client(monkeypatch, sz_decimals=2)
+    client.data.get_mid = MagicMock(return_value=50.0)
+    client.exchange.order = MagicMock(return_value={"status": "ok", "response": {"data": {"statuses": [{"filled": {"totalSz": "2", "avgPx": "49.9"}}]}}})
+    res = client.close_position("ETH", PositionSide.LONG, 2.0, premium_bps=50)
+    assert res["midPx"] == 50.0
+    assert isinstance(res["midAt"], int)

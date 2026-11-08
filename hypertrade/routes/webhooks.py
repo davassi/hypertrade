@@ -689,6 +689,9 @@ def _build_response(
         "price": str(payload.order.price),
         "total_size": str(result.get("totalSz")) if result and result.get("totalSz") is not None else None,
         "avg_price": str(result.get("avgPx")) if result and result.get("avgPx") is not None else None,
+        # The mid the IOC's cap was priced off and its read instant (epoch ms), for the desk's fill log.
+        "mid_price": str(result.get("midPx")) if result and result.get("midPx") is not None else None,
+        "mid_at": int(result["midAt"]) if result and isinstance(result.get("midAt"), int) else None,
         "received_at": datetime.now(timezone.utc).isoformat(),
     }
 

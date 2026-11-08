@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import time
 from decimal import Decimal, ROUND_FLOOR, ROUND_CEILING
 from enum import Enum
 from typing import Literal, Any, Dict, Optional, Tuple
@@ -152,6 +153,7 @@ class HyperliquidExecutionClient:
         slippage_bps = premium_bps or self.default_premium_bps
         is_buy = side == PositionSide.LONG
         mid = self.data.get_mid(symbol)
+        mid_at_ms = int(time.time() * 1000)
         slip = slippage_bps / 10_000.0
         aggressive_px = mid * (1.0 + slip) if is_buy else mid * (1.0 - slip)
         norm_px = self._normalize_price(symbol, aggressive_px, is_buy=is_buy)
@@ -167,7 +169,7 @@ class HyperliquidExecutionClient:
         )
 
         with translate_request_errors("market_order"):
-            return self.exchange.order(
+            res = self.exchange.order(
                 symbol,
                 is_buy,
                 size,
@@ -176,6 +178,14 @@ class HyperliquidExecutionClient:
                 reduce_only,
                 self._to_cloid(cloid),
             )
+        # The mid this order's cap was priced off, and when it was read, beside the venue's answer.
+        # A RECORD for the desk's fill log (its TECH-DEBT #215): it is the reference an execution
+        # cost is measured against, and nothing else carries it. Top-level keys, like totalSz/avgPx
+        # in place_order, so the response builder reads them with a plain .get().
+        if isinstance(res, dict):
+            res["midPx"] = mid
+            res["midAt"] = mid_at_ms
+        return res
 
     def market_close(
         self,

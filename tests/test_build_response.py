@@ -68,3 +68,19 @@ def test_build_response_nulls_fill_when_absent():
     body = _build_response(payload, signal=SignalType.OPEN_SHORT, side=Side.SELL, symbol="xyz:KR200", result=None)
     assert body["total_size"] is None
     assert body["avg_price"] is None
+
+
+def test_build_response_reports_the_mid_the_cap_was_priced_off():
+    payload = make_payload(contracts="0.4151", price="1209.2", ticker="xyz:KR200", action="sell")
+    result = {"orderId": 1, "totalSz": "0.4151", "avgPx": "1205.6", "midPx": 1206.1, "midAt": 1784815231050}
+    body = _build_response(payload, signal=SignalType.OPEN_SHORT, side=Side.SELL, symbol="xyz:KR200", result=result)
+    assert body["mid_price"] == "1206.1"
+    assert body["mid_at"] == 1784815231050
+
+
+def test_build_response_nulls_the_mid_when_absent_or_not_an_instant():
+    payload = make_payload(contracts="0.4151", price="1209.2", ticker="xyz:KR200", action="sell")
+    for result in (None, {"totalSz": "0.4151", "avgPx": "1205.6"}, {"midPx": None, "midAt": "soon"}):
+        body = _build_response(payload, signal=SignalType.OPEN_SHORT, side=Side.SELL, symbol="xyz:KR200", result=result)
+        assert body["mid_price"] is None
+        assert body["mid_at"] is None
