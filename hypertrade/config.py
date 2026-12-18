@@ -1,9 +1,13 @@
 """Application configuration using Pydantic BaseSettings."""
 
+import re
+from decimal import Decimal
 from functools import lru_cache
-from typing import List, Optional
-from pydantic import SecretStr, field_validator, model_validator
+from typing import List, Literal, Optional
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+BTC_LEVERAGE_LIMIT = 10
 
 
 class Settings(BaseSettings):
@@ -112,6 +116,40 @@ class Settings(BaseSettings):
     # Dry-run / demo: accept and fully validate webhooks but never place orders,
     # write to the DB, or touch the idempotency store.
     dry_run: bool = False
+
+    # Separate opt-in BTC executor. The TradingView secret cannot authorize it.
+    btc_execution: Literal["off", "preview", "test", "prod"] = "off"
+    btc_token: Optional[SecretStr] = None
+    btc_max_leverage: int = Field(default=3, ge=1, le=BTC_LEVERAGE_LIMIT)
+    btc_max_notional_usd: Decimal = Decimal("0")
+    btc_max_risk_pct: Decimal = Decimal("1")
+
+    @model_validator(mode="after")
+    def _validate_btc_execution(self):
+        if self.btc_execution == "off":
+            return self
+        token = self.btc_token.get_secret_value() if self.btc_token else ""
+        if len(token) < 32 or not token.isascii() or not token.isprintable() or " " in token:
+            raise ValueError("BTC execution requires a dedicated bearer token of 32+ characters")
+        if self.webhook_secret and token == self.webhook_secret.get_secret_value():
+            raise ValueError("BTC execution must use a separate token")
+        if not 0 < self.btc_max_risk_pct <= 80:
+            raise ValueError("Invalid BTC risk ceiling")
+        if self.btc_execution == "preview":
+            if not self.dry_run:
+                raise ValueError("BTC preview requires HYPERTRADE_DRY_RUN=true")
+            return self
+        if self.dry_run or self.btc_execution != self.environment:
+            raise ValueError("BTC execution must match the explicit Hyperliquid network")
+        if not (self.idempotency_enabled and self.db_enabled and self.db_path not in ("", ":memory:")):
+            raise ValueError("BTC execution requires persistent order idempotency")
+        if (not self.subaccount_addr or self.subaccount_addr.lower() == self.master_addr.lower()
+                or not re.fullmatch(r"0x[0-9a-fA-F]{40}", self.subaccount_addr)
+                or not re.fullmatch(r"0x[0-9a-fA-F]{40}", self.master_addr)):
+            raise ValueError("BTC execution requires a dedicated subaccount")
+        if not self.btc_max_notional_usd.is_finite() or self.btc_max_notional_usd < 10:
+            raise ValueError("Set an explicit BTC notional ceiling in USD")
+        return self
 
     # ── Validators ────────────────────────────────────────────────────────────
     @field_validator("environment")

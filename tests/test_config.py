@@ -21,7 +21,11 @@ import pathlib
 import sys
 
 import pytest
-from pydantic_settings import SettingsError
+
+try:
+    from pydantic_settings import SettingsError
+except ImportError:  # The minimum supported release, 2.2.1, does not re-export it.
+    from pydantic_settings.sources import SettingsError
 
 # Ensure this repo's package is importable (mirrors tests/test_webhook.py).
 REPO_ROOT = str(pathlib.Path(__file__).resolve().parents[1])

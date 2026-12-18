@@ -199,6 +199,11 @@ def create_daemon() -> FastAPI:
     app.include_router(health_router)
     app.include_router(webhooks_router)
     app.include_router(history_router)
+    if settings.btc_execution != "off":
+        from .routes.btc_execution import router as btc_router
+
+        app.include_router(btc_router)
+        log.warning("Dedicated BTC execution endpoint enabled in %s mode", settings.btc_execution)
 
     # Log endpoints after routes are registered
     log_endpoints(app)

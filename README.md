@@ -12,6 +12,10 @@
 [![GitHub issues](https://img.shields.io/github/issues/davassi/hypertrade)](https://github.com/davassi/hypertrade/issues)
 [![Last commit](https://img.shields.io/github/last-commit/davassi/hypertrade)](https://github.com/davassi/hypertrade/commits/main)
 
+For a bot that talks directly to **eToro Demo**, see the [standalone eToro service](docs/etoro.md).
+It includes an offline paper mode and a private HTTP API. It runs without a TradingView account
+or a Hyperliquid wallet. The instructions below cover the original Hyperliquid service.
+
 **HyperTrade** is a lightweight server that processes **TradingView** long/short alerts to execute orders on **Hyperliquid**, for automated algorithmic trading.
 
 It validates webhook payloads, enforces secret auth and IP whitelisting, and emits audit logs. Use it as a reliable layer between **TradingView strategies** and your **Hyperliquid sub-accounts**.
@@ -24,6 +28,7 @@ It validates webhook payloads, enforces secret auth and IP whitelisting, and emi
 - Specify a different leverage per asset.
 - Dry-run / demo mode (`HYPERTRADE_DRY_RUN=true`): validate webhooks without trading.
 - Health check at `GET /health`.
+- Optional [BTC execution API for Elisabeth](docs/btc-execution.md), disabled by default.
 - Simple config via env vars or `.env` (no external dotenv dependency).
 
 <img width="1503" height="244" alt="image" src="https://github.com/user-attachments/assets/99a93458-f25b-4a98-ba76-459b35ffe70f" />

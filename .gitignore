@@ -45,3 +45,7 @@ htmlcov/
 # Database files
 hypertrade.db
 *.db
+*.db-wal
+*.db-shm
+*.db-journal
+*.btc.lock

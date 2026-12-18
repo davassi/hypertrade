@@ -53,6 +53,7 @@ class HyperliquidExecutionClient:
         base_url: Optional[str] = None,
         default_premium_bps: float = 5.0,
         perp_dexs: Optional[list] = None,
+        timeout: Optional[float] = None,
     ):
         if not private_key:
             raise ValueError("private_key must be provided")
@@ -78,6 +79,7 @@ class HyperliquidExecutionClient:
             # Load the main perp universe ("") plus any builder (HIP-3) dexes so
             # dex-qualified coins like "xyz:EWJ" resolve via name_to_asset.
             perp_dexs=[""] + list(perp_dexs),
+            **({"timeout": timeout} if timeout is not None else {}),
         )
         self.data = HyperliquidDataClient(account_address=account_address, base_url=base_url)
         self.default_premium_bps = float(default_premium_bps)
